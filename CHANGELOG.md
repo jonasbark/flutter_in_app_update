@@ -1,3 +1,8 @@
+## Unreleased
+- Add `installStateListener`, which emits an `InstallState` with the download progress (`bytesDownloaded`, `totalBytesToDownload`) and `installErrorCode` of a flexible update (fixes #2)
+- Add `bytesDownloaded` and `totalBytesToDownload` to `AppUpdateInfo`
+- `installUpdateListener` can now be listened to more than once and alongside `installStateListener`; previously a second subscription silently stopped the first
+
 ## 5.0.0
 - **Breaking:** requires Flutter 3.44 / Dart 3.12 or newer.
 - Migrate to Flutter's built-in Kotlin: the plugin no longer applies the Kotlin Gradle Plugin or declares its classpath, and uses the `kotlin { compilerOptions }` DSL instead of `kotlinOptions` (fixes #137)

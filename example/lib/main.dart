@@ -17,6 +17,23 @@ class _MyAppState extends State<MyApp> {
 
   bool _flexibleUpdateAvailable = false;
 
+  InstallState? _installState;
+  StreamSubscription<InstallState>? _installStateSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _installStateSubscription = InAppUpdate.installStateListener.listen(
+      (state) => setState(() => _installState = state),
+    );
+  }
+
+  @override
+  void dispose() {
+    _installStateSubscription?.cancel();
+    super.dispose();
+  }
+
   // Platform messages are asynchronous, so we initialize in an async method.
   Future<void> checkForUpdate() async {
     InAppUpdate.checkForUpdate().then((info) {
@@ -54,6 +71,19 @@ class _MyAppState extends State<MyApp> {
                 child: Text('Check for Update'),
                 onPressed: () => checkForUpdate(),
               ),
+              if (_installState != null) ...[
+                Text(
+                  'Install state: ${_installState!.installStatus.name} '
+                  '(${_installState!.bytesDownloaded} / '
+                  '${_installState!.totalBytesToDownload} bytes)',
+                ),
+                LinearProgressIndicator(
+                  value: _installState!.totalBytesToDownload > 0
+                      ? _installState!.bytesDownloaded /
+                            _installState!.totalBytesToDownload
+                      : null,
+                ),
+              ],
               ElevatedButton(
                 child: Text('Perform immediate update'),
                 onPressed: _updateInfo?.updateAvailability ==
