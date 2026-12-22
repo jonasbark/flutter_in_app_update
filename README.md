@@ -17,6 +17,24 @@ The following methods are exposed:
 - `Future<void> performImmediateUpdate()`: Performs an immediate update (full-screen)
 - `Future<void> startFlexibleUpdate()`: Starts a flexible update (background download)
 - `Future<void> completeFlexibleUpdate()`: Actually installs an available flexible update
+- `Stream<InstallStatus> installUpdateListener`: Emits the status of a flexible update
+- `Stream<InstallState> installStateListener`: Emits the status of a flexible update together with its download progress
+
+### Flexible update download progress
+
+`installStateListener` reports how many bytes of a flexible update have been downloaded, e.g. to show a progress bar:
+
+```dart
+InAppUpdate.installStateListener.listen((state) {
+  if (state.installStatus == InstallStatus.downloading &&
+      state.totalBytesToDownload > 0) {
+    final progress = state.bytesDownloaded / state.totalBytesToDownload;
+    // update your UI
+  }
+});
+```
+
+The listener emits while a flexible update started with `startFlexibleUpdate()` is in progress. `AppUpdateInfo` returned by `checkForUpdate()` also contains `bytesDownloaded` and `totalBytesToDownload`, a snapshot of the current download.
 
 Please have a look in the example app on how to use it!
 

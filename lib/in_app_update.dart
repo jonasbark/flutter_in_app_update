@@ -78,36 +78,32 @@ class InAppUpdate {
       packageName: result['packageName'],
       clientVersionStalenessDays: result['clientVersionStalenessDays'],
       updatePriority: result['updatePriority'],
+      bytesDownloaded: result['bytesDownloaded'] ?? 0,
+      totalBytesToDownload: result['totalBytesToDownload'] ?? 0,
     );
   }
 
+  /// Platform channels allow only one active listener per [EventChannel], so
+  /// both public streams share this single broadcast stream.
+  static final Stream<InstallState> _installStates = _installListener
+      .receiveBroadcastStream()
+      .map(
+        (dynamic event) =>
+            InstallState._fromMap(Map<Object?, Object?>.from(event as Map)),
+      );
+
+  /// Emits the [InstallStatus] of a flexible update started with
+  /// [startFlexibleUpdate].
+  ///
+  /// Use [installStateListener] to also receive the download progress.
   static Stream<InstallStatus> get installUpdateListener {
-    return _installListener
-        .receiveBroadcastStream()
-        .cast<int>()
-        .map((int value) {
-      switch (value) {
-        case 0:
-          return InstallStatus.unknown;
-        case 1:
-          return InstallStatus.pending;
-        case 2:
-          return InstallStatus.downloading;
-        case 3:
-          return InstallStatus.installing;
-        case 4:
-          return InstallStatus.installed;
-        case 5:
-          return InstallStatus.failed;
-        case 6:
-          return InstallStatus.canceled;
-        case 11:
-          return InstallStatus.downloaded;
-        default:
-          return InstallStatus.unknown;
-      }
-    });
+    return _installStates.map((state) => state.installStatus);
   }
+
+  /// Emits the [InstallState] of a flexible update started with
+  /// [startFlexibleUpdate], including the download progress in
+  /// [InstallState.bytesDownloaded] and [InstallState.totalBytesToDownload].
+  static Stream<InstallState> get installStateListener => _installStates;
 
   /// Performs an immediate update that is entirely handled by the Play API.
   ///
@@ -210,6 +206,12 @@ class AppUpdateInfo {
   /// this is null.
   final int? clientVersionStalenessDays;
 
+  /// The number of bytes downloaded so far for an update that is in progress.
+  final int bytesDownloaded;
+
+  /// The total number of bytes to be downloaded for the update.
+  final int totalBytesToDownload;
+
   AppUpdateInfo({
     required this.updateAvailability,
     required this.immediateUpdateAllowed,
@@ -221,6 +223,8 @@ class AppUpdateInfo {
     required this.packageName,
     required this.clientVersionStalenessDays,
     required this.updatePriority,
+    this.bytesDownloaded = 0,
+    this.totalBytesToDownload = 0,
   });
 
   @override
@@ -238,7 +242,9 @@ class AppUpdateInfo {
           installStatus == other.installStatus &&
           packageName == other.packageName &&
           clientVersionStalenessDays == other.clientVersionStalenessDays &&
-          updatePriority == other.updatePriority;
+          updatePriority == other.updatePriority &&
+          bytesDownloaded == other.bytesDownloaded &&
+          totalBytesToDownload == other.totalBytesToDownload;
 
   @override
   int get hashCode =>
@@ -251,7 +257,9 @@ class AppUpdateInfo {
       installStatus.hashCode ^
       packageName.hashCode ^
       clientVersionStalenessDays.hashCode ^
-      updatePriority.hashCode;
+      updatePriority.hashCode ^
+      bytesDownloaded.hashCode ^
+      totalBytesToDownload.hashCode;
 
   @override
   String toString() =>
@@ -264,5 +272,81 @@ class AppUpdateInfo {
       'installStatus: $installStatus, '
       'packageName: $packageName, '
       'clientVersionStalenessDays: $clientVersionStalenessDays, '
-      'updatePriority: $updatePriority}';
+      'updatePriority: $updatePriority, '
+      'bytesDownloaded: $bytesDownloaded, '
+      'totalBytesToDownload: $totalBytesToDownload}';
+}
+
+/// The state of a flexible update download/install, as reported by
+/// [InAppUpdate.installStateListener].
+///
+/// For more information, see its corresponding page on
+/// [Android Developers](https://developer.android.com/reference/com/google/android/play/core/install/InstallState).
+class InstallState {
+  /// The status of the download/install.
+  final InstallStatus installStatus;
+
+  /// The error code of the install, `0` (`NO_ERROR`) when no error occurred.
+  ///
+  /// For all values, see
+  /// [InstallErrorCode](https://developer.android.com/reference/com/google/android/play/core/install/model/InstallErrorCode).
+  final int installErrorCode;
+
+  /// The number of bytes downloaded so far.
+  final int bytesDownloaded;
+
+  /// The total number of bytes to be downloaded for this update.
+  final int totalBytesToDownload;
+
+  /// The package name of the app being updated.
+  final String packageName;
+
+  const InstallState({
+    required this.installStatus,
+    required this.installErrorCode,
+    required this.bytesDownloaded,
+    required this.totalBytesToDownload,
+    required this.packageName,
+  });
+
+  factory InstallState._fromMap(Map<Object?, Object?> map) {
+    final status = map['installStatus'];
+    return InstallState(
+      installStatus: InstallStatus.values.firstWhere(
+        (element) => element.value == status,
+        orElse: () => InstallStatus.unknown,
+      ),
+      installErrorCode: map['installErrorCode'] as int? ?? 0,
+      bytesDownloaded: map['bytesDownloaded'] as int? ?? 0,
+      totalBytesToDownload: map['totalBytesToDownload'] as int? ?? 0,
+      packageName: map['packageName'] as String? ?? '',
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InstallState &&
+          installStatus == other.installStatus &&
+          installErrorCode == other.installErrorCode &&
+          bytesDownloaded == other.bytesDownloaded &&
+          totalBytesToDownload == other.totalBytesToDownload &&
+          packageName == other.packageName;
+
+  @override
+  int get hashCode => Object.hash(
+    installStatus,
+    installErrorCode,
+    bytesDownloaded,
+    totalBytesToDownload,
+    packageName,
+  );
+
+  @override
+  String toString() =>
+      'InstallState{installStatus: $installStatus, '
+      'installErrorCode: $installErrorCode, '
+      'bytesDownloaded: $bytesDownloaded, '
+      'totalBytesToDownload: $totalBytesToDownload, '
+      'packageName: $packageName}';
 }

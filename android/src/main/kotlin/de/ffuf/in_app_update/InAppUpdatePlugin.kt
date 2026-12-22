@@ -12,6 +12,7 @@ import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.InstallState
 import com.google.android.play.core.install.InstallStateUpdatedListener
 import com.google.android.play.core.install.model.*
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -50,8 +51,16 @@ class InAppUpdatePlugin : FlutterPlugin, MethodCallHandler,
         installStateSink = null
     }
 
-    private fun addState(status: Int){
-        installStateSink?.success(status)
+    private fun addState(state: InstallState) {
+        installStateSink?.success(
+            mapOf(
+                "installStatus" to state.installStatus(),
+                "installErrorCode" to state.installErrorCode(),
+                "bytesDownloaded" to state.bytesDownloaded(),
+                "totalBytesToDownload" to state.totalBytesToDownload(),
+                "packageName" to state.packageName()
+            )
+        )
     }
 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
@@ -62,7 +71,7 @@ class InAppUpdatePlugin : FlutterPlugin, MethodCallHandler,
         event.setStreamHandler(this)
 
         installStateUpdatedListener = InstallStateUpdatedListener { installState ->
-            addState(installState.installStatus())
+            addState(installState)
         }
         appUpdateManager?.registerListener(installStateUpdatedListener)
     }
@@ -226,7 +235,7 @@ class InAppUpdatePlugin : FlutterPlugin, MethodCallHandler,
         )
 
         appUpdateManager?.registerListener { state ->
-            addState(state.installStatus())
+            addState(state)
             if (state.installStatus() == InstallStatus.DOWNLOADED) {
                 updateResult?.success(null)
                 updateResult = null
@@ -272,7 +281,9 @@ class InAppUpdatePlugin : FlutterPlugin, MethodCallHandler,
                     "installStatus" to info.installStatus(),
                     "packageName" to info.packageName(),
                     "clientVersionStalenessDays" to info.clientVersionStalenessDays(), //Nullable according to docs
-                    "updatePriority" to info.updatePriority()
+                    "updatePriority" to info.updatePriority(),
+                    "bytesDownloaded" to info.bytesDownloaded(),
+                    "totalBytesToDownload" to info.totalBytesToDownload()
                 )
             )
         }
