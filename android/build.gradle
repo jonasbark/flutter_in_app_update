@@ -54,6 +54,9 @@ kotlin {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.mockito:mockito-core:5.2.0'
+
     implementation 'com.google.android.play:app-update:2.1.0'
 
     // For Kotlin users, also add the Kotlin extensions library for Play In-App Update:
