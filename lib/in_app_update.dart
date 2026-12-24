@@ -81,6 +81,9 @@ class InAppUpdate {
     );
   }
 
+  /// Emits changes to the Play install state, including downloads started in a
+  /// previous process. Subscribe before calling [checkForUpdate] and use its
+  /// [AppUpdateInfo.installStatus] for the initial state. Cancel when done.
   static Stream<InstallStatus> get installUpdateListener {
     return _installListener
         .receiveBroadcastStream()
@@ -129,9 +132,9 @@ class InAppUpdate {
 
   /// Starts the download of the app update.
   ///
-  /// Throws a [PlatformException] if the download fails.
-  /// When the returned [Future] is completed without any errors,
-  /// [completeFlexibleUpdate] can be called to install the update.
+  /// On [AppUpdateResult.success], call [completeFlexibleUpdate] when the
+  /// user is ready to install. Cancellation returns [AppUpdateResult.userDeniedUpdate]
+  /// and a failed download returns [AppUpdateResult.inAppUpdateFailed].
   ///
   /// [checkForUpdate] has to be called first to be able to run this.
   static Future<AppUpdateResult> startFlexibleUpdate() async {
@@ -151,7 +154,9 @@ class InAppUpdate {
 
   /// Installs the update downloaded via [startFlexibleUpdate].
   ///
-  /// [startFlexibleUpdate] has to be completed successfully.
+  /// After a restart, call [checkForUpdate] and verify that the install status
+  /// is [InstallStatus.downloaded]. This future reports the outcome of the
+  /// Play installation request. The app may restart before it completes.
   static Future<void> completeFlexibleUpdate() async {
     return await _channel.invokeMethod('completeFlexibleUpdate');
   }
